@@ -320,8 +320,8 @@ $('nom').value=myName;$('nom').oninput=()=>{myName=$('nom').value.trim().slice(0
 const nm=i=>(ps[i]&&ps[i].n)||'J'+(i+1);
 const newItem=p=>({id:p.id,k:p.k,u:p.u,x:p.x,y:-40,vx:0,vy:0,w:24,h:24,on:0});
 function onMsg(m){const k=m.t,f=m.from;
- if(k=='room'){me=m.slot;hostS=m.host;room=m.code;live=[0,0,0,0];live[me]=1;ps=[{},{},{},{}];sel.row=0;ps[me]={wp:sel.wp,ap:sel.ap,sp:sel.sp,n:myName,rdy:0};lobM='';$('net').style.display='none';S='sel'}
- else if(k=='peers'){hostS=m.host;live=m.list;for(let i=0;i<4;i++)if(!live[i])ps[i]={};if(S=='sel'){bc({t:'sel',n:myName,wp:sel.wp,ap:sel.ap,sp:sel.sp});if(isH())bc({t:'cfg',mode:cfg.mode,st:cfg.st})}if(S=='vs')FS.forEach((x,i)=>{if(x&&!live[i])x.out=1})}
+ if(k=='room'){me=m.slot;hostS=m.host;room=m.code;live=[0,0,0,0];live[me]=1;LE=[0,0,0,0];RE=[];ps=[{},{},{},{}];sel.row=0;ps[me]={wp:sel.wp,ap:sel.ap,sp:sel.sp,n:myName,rdy:0};lobM='';$('net').style.display='none';S='sel'}
+ else if(k=='peers'){hostS=m.host;live=m.list;for(let i=0;i<4;i++)if(!live[i]){ps[i]={};LE[i]=0}if(S=='sel'){bc({t:'sel',n:myName,wp:sel.wp,ap:sel.ap,sp:sel.sp});if(isH())bc({t:'cfg',mode:cfg.mode,st:cfg.st})}if(S=='vs')FS.forEach((x,i)=>{if(x&&!live[i])x.out=1})}
  else if(k=='err')$('st').textContent=m.s;
  else if(k=='closed')drop('El anfitrión cerró la sala');
  else if(k=='sel')ps[f]={...ps[f],n:String(m.n||'').slice(0,12),wp:m.wp,ap:m.ap,sp:m.sp};
@@ -341,6 +341,9 @@ function onMsg(m){const k=m.t,f=m.from;
  else if(k=='uo'){if(S=='vs')orb(m.x)}
  else if(k=='ug'){if(S=='vs')grant(m.s)}
  else if(k=='ux'){if(S=='vs')ultFx()}
+ else if(k=='le'){if(S=='sel')addEm(f,m.i)}
+ else if(k=='re'){if(S=='sel')addRe(f,m.i)}
+ else if(k=='kicked')drop('El anfitrión te expulsó de la sala')
  else if(k=='fx'){if(S=='vs')addFx(m)}
  else if(k=='ban'){ban=m.s;bant=3}}
 // ---- partida ----
@@ -353,7 +356,19 @@ function vsStart(m){cfg.mode=m.mode;cfg.st=m.st;buildVS(m.st);L.base=L.plats.fil
 const foes=q=>FS.filter(f=>f&&f!==q&&!f.out&&(!cfg.mode||f.team!=q.team));
 function foe(q){let b=null;for(const f of foes(q))if(!b||Math.abs(f.x-q.x)<Math.abs(b.x-q.x))b=f;return b}
 function near(x){let b=null;for(const f of FS)if(f&&!f.out&&(!b||Math.abs(f.x-x)<Math.abs(b.x-x)))b=f;return b||Q}
-function selUpd(){lobT-=.016;const ch=(r,d)=>{if(r>2&&!isH())return;if(r<3){const k=['wp','ap','sp'][r],n=[0,AP.length,SPC.length][r];sel[k]=r==0?SW[(SW.indexOf(sel[k])+d+SW.length)%SW.length]:(sel[k]+d+n)%n;ps[me]={...ps[me],wp:sel.wp,ap:sel.ap,sp:sel.sp};bc({t:'sel',n:myName,wp:sel.wp,ap:sel.ap,sp:sel.sp})}else{if(r==3)cfg.mode=1-cfg.mode;else cfg.st=(cfg.st+d+STN.length)%STN.length;bc({t:'cfg',mode:cfg.mode,st:cfg.st})}};
+// ---- sala: emotes, reacciones y expulsión ----
+const RX=['👍','❤️','🔥','😮','👏'];
+let LE=[0,0,0,0],RE=[];
+function addEm(s,i){if(EM[i])LE[s]={i:i+1,end:t+2.5}}
+function addRe(s,i){if(RX[i]&&RE.length<30)RE.push({s,i,t0:t,dx:rnd(-35,35)})}
+function lobUpd(){EM.forEach((e,i)=>{if(pr(e[0])){addEm(me,i);bc({t:'le',i})}});
+ RX.forEach((x,i)=>{if(pr('Digit'+(i+5))||pr('Numpad'+(i+5))){addRe(me,i);bc({t:'re',i})}});
+ if(isH())for(let i=0;i<4;i++)if(i!=me&&live[i]&&(pr('Digit'+(i+1))||pr('Numpad'+(i+1)))){const ok=confirm('¿Expulsar a '+nm(i)+' de la sala?');for(const k in K)K[k]=0;if(ok&&live[i])send({t:'kick',s:i})}}
+function lobDraw(){const x=460;tx('EMOTES',x,112,14,'#ffd040');EM.forEach((e,i)=>tx(e[0].slice(3)+'  '+e[2]+' '+e[1],x,134+i*19,13,'#fff3d6','center','normal'));
+ tx('REACCIONES',x,286,14,'#ffd040');tx(RX.map((r,i)=>(i+5)+r).join(' '),x,308,14,'#fff','center','normal');
+ if(isH()&&live.filter(v=>v).length>1)tx('Expulsar: tecla 2, 3 o 4',x,338,13,'#ff9a8a','center','normal');
+ RE=RE.filter(r=>t-r.t0<2&&live[r.s]);for(const r of RE){const a=t-r.t0;g.globalAlpha=Math.min(1,2-a);g.font='32px serif';g.textAlign='center';g.fillStyle='#fff';g.fillText(RX[r.i],120+r.s*240+r.dx,390-a*70)}g.globalAlpha=1}
+function selUpd(){lobUpd();lobT-=.016;const ch=(r,d)=>{if(r>2&&!isH())return;if(r<3){const k=['wp','ap','sp'][r],n=[0,AP.length,SPC.length][r];sel[k]=r==0?SW[(SW.indexOf(sel[k])+d+SW.length)%SW.length]:(sel[k]+d+n)%n;ps[me]={...ps[me],wp:sel.wp,ap:sel.ap,sp:sel.sp};bc({t:'sel',n:myName,wp:sel.wp,ap:sel.ap,sp:sel.sp})}else{if(r==3)cfg.mode=1-cfg.mode;else cfg.st=(cfg.st+d+STN.length)%STN.length;bc({t:'cfg',mode:cfg.mode,st:cfg.st})}};
  if(isH()||!ps[me].rdy){if(anyp('ArrowUp','KeyW'))sel.row=(sel.row+4)%5;if(anyp('ArrowDown','KeyS'))sel.row=(sel.row+1)%5;if(anyp('ArrowLeft','KeyA'))ch(sel.row,-1);if(anyp('ArrowRight','KeyD'))ch(sel.row,1)}
  if(pr('KeyR')){const v=prompt('Tu nombre (máx. 12):',myName);for(const k in K)K[k]=0;if(v!==null){setName(v);ps[me]={...ps[me],n:myName};bc({t:'sel',n:myName,wp:sel.wp,ap:sel.ap,sp:sel.sp})}}
  if(pr('Enter')||pr('NumpadEnter')){if(isH()){const pl=[];for(let i=0;i<4;i++)if(live[i])pl.push({slot:i,...{wp:1,ap:0,sp:0},...ps[i]});const ok=pl.every(p=>p.slot==me||p.rdy);
@@ -377,10 +392,10 @@ function flipK(){const f=FX.find(f=>f.e=='flip'&&f.t>1.5);if(!f)return 1;const k
 const EM=[['KeyZ','Baile','🎵'],['KeyX','Trompo','🌀'],['KeyC','Saludo','👋'],['KeyV','Burla','😜'],['KeyB','Risa','😂'],['KeyN','Llorar','😭'],['KeyM','¡Salud!','🍻']];
 let emBar=1;
 function emUpd(dt,busy){const q=Q;if(pr('KeyT'))emBar=1-emBar;q.emt-=dt;EM.forEach((e,i)=>{if(pr(e[0])&&!busy){q.em=i+1;q.emt=2.5;sfx(500+i*60,.15,'triangle',.05,150)}});if(busy||q.emt<=0)q.em=0}
-function drawEm(f){g.save();const i=f.em-1,a=t*9;let y=0,rot=0,sx=1,sy=1;
+function drawEm(f,o=fo(f)){g.save();const i=f.em-1,a=t*9;let y=0,rot=0,sx=1,sy=1;
  if(i==0){y=-Math.abs(Math.sin(a))*16;rot=Math.sin(a)*.2}if(i==1)sx=Math.cos(t*12)||.05;if(i==2)rot=Math.sin(a)*.07;
  if(i==3){sy=1-Math.abs(Math.sin(a))*.25;rot=.15*f.f}if(i==4)y=-Math.abs(Math.sin(t*18))*6;if(i==5){sy=.8;rot=.12*f.f}if(i==6)rot=-.2*f.f;
- g.translate(f.x,f.y+y);g.rotate(rot);g.scale(sx,sy);drawJ(0,0,f.f,fo(f));g.restore();
+ g.translate(f.x,f.y+y);g.rotate(rot);g.scale(sx,sy);drawJ(0,0,f.f,o);g.restore();
  g.font='30px serif';g.textAlign='center';g.fillStyle='#fff';g.fillText(EM[i][2],f.x+(i==2?28+Math.sin(a)*8:28),f.y-78+Math.sin(a)*4)}
 function emDraw(){g.fillStyle='rgba(0,0,0,.6)';const txt=emBar?EM.map(e=>e[0].slice(3)+' '+e[2]+' '+e[1]).join('   ')+'   (T oculta)':'T: emotes';const w=emBar?800:110;g.fillRect(W/2-w/2,H-24,w,22);tx(txt,W/2,H-8,13,'#fff3d6','center','normal')}
 // ---- súper poder del cielo ----
@@ -527,9 +542,9 @@ function selDraw(){g.clearRect(0,0,W,H);cam+=.6;BGS[cfg.st]();g.fillStyle='rgba(
  [['Arma · Daño '+w.d+' · Alcance '+(w.r?'dist.':w.rc),w.n,w.sd],['Apariencia',AP[sel.ap].n,'Solo cambia el aspecto'],['Poder especial (Num9)',SPC[sel.sp].n,SPC[sel.sp].sd],['Modo',MD[cfg.mode],isH()?'Tú eliges':'(lo elige el anfitrión)'],['Escenario',STN[cfg.st],isH()?'Tú eliges':'(lo elige el anfitrión)']].forEach((r,i)=>{const y=118+i*54,on=sel.row==i&&mine;g.fillStyle=on?'rgba(200,144,24,.4)':'rgba(0,0,0,.4)';g.fillRect(30,y-24,330,48);tx(r[0],195,y-8,12,'#ffd040');tx((on?'◄ ':'')+r[1]+(on?' ►':''),195,y+10,17,'#fff');tx(r[2],195,y+22,10,'rgba(255,240,200,.7)','center','normal')});
  g.fillStyle='rgba(0,0,0,.4)';g.fillRect(560,94,370,264);tx('COMBOS',745,118,18,'#ffd040');
  ['Num4 o → → 1 · Embestida','Num5 o ↓ → 1 · Onda de Botella','Num6 o 1 1 1 · Remate','Num7 o 3 1 · Estocada Alta','Num8 o ↓ ↓ 2 · Tiro Triple','En el aire ↓ + Num1 · Plancha','Num9 especial · Num0/E cambiar arma'].forEach((l,i)=>tx(l,580,146+i*28,14,'#fff3d6','left','normal'));tx('(→ = pulsar una dirección)',580,346,11,'rgba(255,240,200,.6)','left','normal');
- for(let i=0;i<4;i++){const x=120+i*240,p=ps[i];if(!live[i]){tx('— libre —',x,430,16,'rgba(255,255,255,.3)','center','normal');continue}const a=(t+i*.4)%1.6,pa=p.ap||0,pw=p.wp!=null?p.wp:1,o={wk:t,mv:0,atk:a<.3?.28-a*.9:0,inv:0,dash:0,sh:0,ap:AP[pa],wp:WP[pw].k};g.save();g.translate(x,462);g.scale(1.05,1.05);drawJ(0,0,1,o);g.restore();
+ for(let i=0;i<4;i++){const x=120+i*240,p=ps[i];if(!live[i]){tx('— libre —',x,430,16,'rgba(255,255,255,.3)','center','normal');continue}const a=(t+i*.4)%1.6,pa=p.ap||0,pw=p.wp!=null?p.wp:1,o={wk:t,mv:0,atk:a<.3?.28-a*.9:0,inv:0,dash:0,sh:0,ap:AP[pa],wp:WP[pw].k};g.save();g.translate(x,462);g.scale(1.05,1.05);const le=LE[i];if(le&&t<le.end)drawEm({em:le.i,x:0,y:0,f:1},o);else drawJ(0,0,1,o);g.restore();
   tx(nm(i)+(i==hostS?' ★':'')+(i==me?' (tú)':''),x,481,15,PC[i]);tx(i==hostS?'Anfitrión':p.rdy?'✔ LISTO':'esperando…',x,497,13,p.rdy||i==hostS?'#8dff9a':'#ff9a8a','center','normal');tx(AP[pa].n+' · '+WP[pw].n,x,511,11,'rgba(255,240,200,.75)','center','normal')}
- tx(isH()?'R: nombre · Enter: ¡INICIAR cuando todos estén listos!':ps[me].rdy?'¡Listo! Esperando al anfitrión…':'↑↓ elegir · ←→ cambiar · R: nombre · Enter: ¡Listo!',W/2,532,15,'#fff3d6')}
+ tx(isH()?'R: nombre · Enter: ¡INICIAR cuando todos estén listos!':ps[me].rdy?'¡Listo! Esperando al anfitrión…':'↑↓ elegir · ←→ cambiar · R: nombre · Enter: ¡Listo!',W/2,532,15,'#fff3d6');lobDraw()}
 function lanDraw(){g.clearRect(0,0,W,H);cam+=.6;bg0();g.fillStyle='rgba(0,0,0,.65)';g.fillRect(0,0,W,H)}
 requestAnimationFrame(loop);
 </script></body></html>

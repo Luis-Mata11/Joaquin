@@ -75,6 +75,11 @@ function onMsg(c, s) {
   else if (c.room && rooms[c.room]) {
     const r = rooms[c.room];
     if (m.t === 'lock') { if (c.slot === r.host) r.locked = !!m.v; return; }
+    if (m.t === 'kick') {
+      const x = c.slot === r.host && m.s !== r.host && r.c[m.s];
+      if (x) { send(x, { t: 'kicked' }); leave(x); }
+      return;
+    }
     const to = m.to; delete m.to; m.from = c.slot;
     if (to === 'all') r.c.forEach(x => x && x !== c && send(x, m));
     else { const x = r.c[to]; x && send(x, m); }
